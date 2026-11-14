@@ -1,6 +1,7 @@
 package oauth2
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -10,13 +11,13 @@ import (
 
 func TestTryCredsEmpty(t *testing.T) {
 	t.Parallel()
-	if _, _, ok := tryCreds(config.Config{}); ok {
+	if _, _, ok := tryCreds(context.Background(), config.Config{}); ok {
 		t.Fatal("expected empty config credentials to be rejected")
 	}
-	if _, _, ok := tryCreds(config.Config{LinkedInAccessToken: "tok"}); ok {
+	if _, _, ok := tryCreds(context.Background(), config.Config{LinkedInAccessToken: "tok"}); ok {
 		t.Fatal("expected missing person ID to be rejected")
 	}
-	if _, _, ok := tryCreds(config.Config{LinkedInPersonID: "id"}); ok {
+	if _, _, ok := tryCreds(context.Background(), config.Config{LinkedInPersonID: "id"}); ok {
 		t.Fatal("expected missing access token to be rejected")
 	}
 }

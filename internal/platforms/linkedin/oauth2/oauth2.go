@@ -20,12 +20,28 @@ import (
 	"golang.org/x/oauth2/linkedin"
 )
 
+// apiTimeout bounds a single non-interactive LinkedIn API call, such as
+// validating a stored access token against the userinfo endpoint.
+const apiTimeout = 10 * time.Second
+
+// AuthTimeout bounds the interactive browser login/consent flow. It must be
+// generous enough for manual entry of credentials and 2FA. LinkedInCreds
+// applies it itself only once it knows the interactive flow is needed:
+// callers cannot tell in advance, because a stored token may be non-empty
+// but expired (which previously ran the whole login under the 10s API
+// timeout and always ended in "context deadline exceeded").
+const AuthTimeout = 5 * time.Minute
+
 var (
 	oauthConfig      *oauth2.Config
 	oauthAccessToken string
 	oauthPersonID    string
-	errCh            chan error
-	globalCtx        context.Context
+	// errCh is buffered so neither the callback handler nor the server
+	// goroutine blocks forever when waitForCallback has already given up
+	// (e.g. on timeout). The callback handler closes it on completion; the
+	// single-use oauthState ensures that happens at most once per flow.
+	errCh     chan error
+	globalCtx context.Context
 	// oauthState is the random OAuth2 state value of the flow in progress.
 	// The callback rejects any other value, so a forged or replayed
 	// callback (login CSRF) cannot plant someone else's token.
@@ -46,10 +62,10 @@ func newOAuthState() (string, error) {
 	return hex.EncodeToString(b), nil
 }
 
-func getOauthPersonID(token *oauth2.Token) (string, error) {
+func getOauthPersonID(ctx context.Context, token *oauth2.Token) (string, error) {
 	const url = "https://api.linkedin.com/v2/userinfo"
 
-	req, err := http.NewRequest("GET", url, nil)
+	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
 	if err != nil {
 		return "", fmt.Errorf("Error creating request:%w", err)
 	}
@@ -117,7 +133,7 @@ func oauthCallbackHandler(w http.ResponseWriter, r *http.Request) {
 	oauthAccessToken = token.AccessToken
 	_, _ = w.Write([]byte("Successfully fetched LinkedIn access token\n"))
 
-	if oauthPersonID, err = getOauthPersonID(token); err != nil {
+	if oauthPersonID, err = getOauthPersonID(globalCtx, token); err != nil {
 		_, _ = w.Write([]byte(err.Error()))
 		errCh <- err
 		return
@@ -125,31 +141,54 @@ func oauthCallbackHandler(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write([]byte("Successfully fetched LinkedIn person ID\n"))
 }
 
-// tryCreds returns LinkedIn credentials when the access token can call the userinfo API.
-func tryCreds(conf config.Config) (personID, accessToken string, ok bool) {
+// tryCreds returns LinkedIn credentials when the access token can call the
+// userinfo API. The check is bounded by apiTimeout so a hanging API does not
+// eat into the interactive login budget.
+func tryCreds(ctx context.Context, conf config.Config) (personID, accessToken string, ok bool) {
 	if conf.LinkedInAccessToken == "" || conf.LinkedInPersonID == "" {
 		return "", "", false
 	}
+	ctx, cancel := context.WithTimeout(ctx, apiTimeout)
+	defer cancel()
 	token := &oauth2.Token{AccessToken: conf.LinkedInAccessToken}
-	if _, err := getOauthPersonID(token); err != nil {
+	if _, err := getOauthPersonID(ctx, token); err != nil {
 		return "", "", false
 	}
 	return conf.LinkedInPersonID, conf.LinkedInAccessToken, true
 }
 
+// LinkedInCreds returns valid LinkedIn credentials, either from the config
+// or by running the interactive browser OAuth2 flow. ctx should not carry a
+// short deadline: this function applies apiTimeout to token validation and
+// AuthTimeout to the interactive flow itself.
 func LinkedInCreds(ctx context.Context, args config.Args) (string, string, error) {
-	if personID, accessToken, ok := tryCreds(args.Config); ok {
+	if personID, accessToken, ok := tryCreds(ctx, args.Config); ok {
 		return personID, accessToken, nil
 	}
 
 	// args.Config is a value copy. An earlier OAuth in this process may have
 	// written fresh credentials to disk without updating the caller's Args.
 	if disk, err := config.New(args.ConfigPath, false); err == nil {
-		if personID, accessToken, ok := tryCreds(disk); ok {
+		if personID, accessToken, ok := tryCreds(ctx, disk); ok {
 			return personID, accessToken, nil
 		}
 	}
 
+	authCtx, cancel := context.WithTimeout(ctx, AuthTimeout)
+	defer cancel()
+	if err := runOAuthFlow(authCtx, args); err != nil {
+		return "", "", err
+	}
+
+	conf := args.Config
+	conf.LinkedInAccessToken = oauthAccessToken
+	conf.LinkedInPersonID = oauthPersonID
+	return oauthPersonID, oauthAccessToken, conf.WriteToDisk(args.ConfigPath)
+}
+
+// runOAuthFlow starts the local callback server, opens the browser and waits
+// until the callback has fetched a token and person ID, or ctx is done.
+func runOAuthFlow(ctx context.Context, args config.Args) error {
 	conf := args.Config
 	oauthConfig = &oauth2.Config{
 		ClientID:     conf.LinkedInClientID,
@@ -158,16 +197,37 @@ func LinkedInCreds(ctx context.Context, args config.Args) (string, string, error
 		Scopes:       []string{"openid", "profile", "w_member_social"},
 		Endpoint:     linkedin.Endpoint,
 	}
-	errCh = make(chan error)
+	errCh = make(chan error, 2)
 	globalCtx = ctx
 	state, err := newOAuthState()
 	if err != nil {
-		return "", "", err
+		return err
 	}
 	oauthState = state
 
-	// Use a dedicated mux/server so a second OAuth attempt in the same process
-	// does not panic on re-registering "/" with http.DefaultServeMux (Go 1.22+).
+	server := startOAuthServer()
+	defer func() {
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		if err := server.Shutdown(shutdownCtx); err != nil {
+			colour.Errorln("Error shutting down LinkedIn OAuth server:", err)
+		}
+	}()
+
+	colour.Infoln("Listening on http://localhost:8080 for LinkedIn OAuth2")
+	if err := WaitUntilURLIsReachable("http://localhost:8080/up"); err != nil {
+		return err
+	}
+	if err := openURLInFirefox(args.OAuth2Browser, "http://localhost:8080"); err != nil {
+		return err
+	}
+	return waitForCallback(ctx)
+}
+
+// startOAuthServer serves the OAuth2 endpoints in the background. It uses a
+// dedicated mux/server so a second OAuth attempt in the same process does
+// not panic on re-registering "/" with http.DefaultServeMux (Go 1.22+).
+func startOAuthServer() *http.Server {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", oauthIndexHandler)
 	mux.HandleFunc("/callback", oauthCallbackHandler)
@@ -179,35 +239,22 @@ func LinkedInCreds(ctx context.Context, args config.Args) (string, string, error
 			errCh <- err
 		}
 	}()
-	defer func() {
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		if err := server.Shutdown(shutdownCtx); err != nil {
-			colour.Errorln("Error shutting down LinkedIn OAuth server:", err)
+	return server
+}
+
+// waitForCallback returns nil once the callback handler closed errCh without
+// reporting an error, the first reported error otherwise, or a timeout error
+// when ctx is done before the user completed the browser login.
+func waitForCallback(ctx context.Context) error {
+	select {
+	case err, ok := <-errCh:
+		if ok {
+			return err
 		}
-	}()
-
-	colour.Infoln("Listening on http://localhost:8080 for LinkedIn OAuth2")
-
-	if err := WaitUntilURLIsReachable("http://localhost:8080/up"); err != nil {
-		return "", "", err
+		return nil
+	case <-ctx.Done():
+		return fmt.Errorf("LinkedIn OAuth2 login not completed in time (limit %s): %w", AuthTimeout, ctx.Err())
 	}
-
-	if err := openURLInFirefox(args.OAuth2Browser, "http://localhost:8080"); err != nil {
-		return "", "", err
-	}
-
-	var errs error
-	for err := range errCh {
-		errs = errors.Join(errs, err)
-	}
-	if errs != nil {
-		return "", "", errs
-	}
-
-	conf.LinkedInAccessToken = oauthAccessToken
-	conf.LinkedInPersonID = oauthPersonID
-	return oauthPersonID, oauthAccessToken, conf.WriteToDisk(args.ConfigPath)
 }
 
 func openURLInFirefox(browser, url string) error {

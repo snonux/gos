@@ -20,12 +20,10 @@ import (
 
 var errUnauthorized = errors.New("unauthorized access, refresh or create token?")
 
+// linkedInTimeout bounds individual LinkedIn API calls. The interactive OAuth2
+// login has its own, longer timeout (oauth2.AuthTimeout) applied inside
+// oauth2.LinkedInCreds.
 const linkedInTimeout = 10 * time.Second
-
-// linkedInAuthTimeout bounds the interactive browser login/consent flow when
-// (re-)authenticating, so it needs to be generous enough for manual entry of
-// credentials and 2FA rather than a normal API call timeout.
-const linkedInAuthTimeout = 5 * time.Minute
 
 // addCommonHeaders applies required headers and optional LinkedIn versioning.
 func addCommonHeaders(req *http.Request, accessToken, liVersion string) {
@@ -58,14 +56,11 @@ func post(ctx context.Context, args config.Args, sizeLimit int, en entry.Entry) 
 		colour.Infoln("Not posting", en, "to LinkedIn as dry-run enabled")
 	}
 
-	timeout := linkedInTimeout
-	if args.Config.LinkedInAccessToken == "" {
-		// Refreshing access token requires more time due to human interaction
-		timeout = linkedInAuthTimeout
-	}
-	newCtx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-	personID, accessToken, err := oauth2.LinkedInCreds(newCtx, args)
+	// Pass the parent ctx: LinkedInCreds picks the right timeout itself. A
+	// stored token can be non-empty yet expired, so deciding the timeout here
+	// based on the token being empty ran the browser login under the short
+	// API timeout and always failed with "context deadline exceeded".
+	personID, accessToken, err := oauth2.LinkedInCreds(ctx, args)
 	if err != nil {
 		return err
 	}
@@ -90,7 +85,7 @@ func post(ctx context.Context, args config.Args, sizeLimit int, en entry.Entry) 
 		return err
 	}
 
-	newCtx, cancel = context.WithTimeout(ctx, linkedInTimeout)
+	newCtx, cancel := context.WithTimeout(ctx, linkedInTimeout)
 	defer cancel()
 	prev, err := NewPreview(newCtx, args, urls)
 	if err != nil {
