@@ -67,7 +67,7 @@ func getOauthPersonID(ctx context.Context, token *oauth2.Token) (string, error) 
 
 	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
 	if err != nil {
-		return "", fmt.Errorf("Error creating request:%w", err)
+		return "", fmt.Errorf("error creating request: %w", err)
 	}
 
 	req.Header.Set("Authorization", "Bearer "+token.AccessToken)
@@ -76,7 +76,7 @@ func getOauthPersonID(ctx context.Context, token *oauth2.Token) (string, error) 
 	client := &http.Client{}
 	resp, err := client.Do(req)
 	if err != nil {
-		return "", fmt.Errorf("Error making the request:%w", err)
+		return "", fmt.Errorf("error making the request: %w", err)
 	}
 	defer func() {
 		if err := resp.Body.Close(); err != nil {
@@ -87,7 +87,7 @@ func getOauthPersonID(ctx context.Context, token *oauth2.Token) (string, error) 
 
 	body, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("Failed to retrieve user profile. Status: %s\n%s\n", resp.Status, string(body))
+		return "", fmt.Errorf("failed to retrieve user profile, status %s: %s", resp.Status, string(body))
 	}
 
 	type User struct {
@@ -95,7 +95,7 @@ func getOauthPersonID(ctx context.Context, token *oauth2.Token) (string, error) 
 	}
 	var user User
 	if err := json.Unmarshal(body, &user); err != nil {
-		return "", fmt.Errorf("Error unmarshalling JSON: %w", err)
+		return "", fmt.Errorf("error unmarshalling JSON: %w", err)
 	}
 
 	return user.Sub, nil

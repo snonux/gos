@@ -75,10 +75,10 @@ func (s stats) targetHit() bool {
 
 func (s *stats) gatherPostedStats(dir string, lookbackTime time.Time, cfg config.Config) error {
 	var (
-		now         time.Time = timestamp.NowTime()
-		newest      time.Time = timestamp.OldestValidTime()
-		oldest      time.Time = now // Oldest since lookbackTime
-		totalOldest time.Time = now // All time oldest
+		now         = timestamp.NowTime()
+		newest      = timestamp.OldestValidTime()
+		oldest      = now // Oldest since lookbackTime
+		totalOldest = now // All time oldest
 	)
 
 	err := oi.ForeachDirEntry(dir, func(file os.DirEntry) error {

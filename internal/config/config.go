@@ -39,7 +39,7 @@ func New(configPath string, composeEntry bool) (Config, error) {
 	_, err := os.Stat(configPath)
 	if os.IsNotExist(err) {
 		if !composeEntry {
-			return conf, fmt.Errorf("No config file %s", configPath)
+			return conf, fmt.Errorf("no config file %s", configPath)
 		}
 		// Create empty new config for compose mode.
 		return conf, conf.WriteToDisk(configPath)

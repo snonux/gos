@@ -162,13 +162,21 @@ func postMessageToLinkedInAPI(ctx context.Context, personID, accessToken, conten
 
 	if resp.StatusCode != http.StatusCreated {
 		err = fmt.Errorf("failed to post to LinkedIn. Status: %s: %s", resp.Status, string(body))
-		if resp.StatusCode == http.StatusUnauthorized {
-			err = errors.Join(err, errUnauthorized)
-		} else if resp.StatusCode == http.StatusUpgradeRequired {
-			// 426 often indicates a non-active LinkedIn-Version header.
-			// Provide a clear hint to configure a valid version.
-			err = fmt.Errorf("%w; LinkedIn API version likely inactive. Set an active 'LinkedInVersion' in config (e.g. 202601) or remove to use default. Response: %s", err, string(body))
-		}
+		err = annotateStatusError(err, resp.StatusCode, body)
+	}
+	return err
+}
+
+// annotateStatusError adds context to a failed LinkedIn API call: a 401 is
+// joined with errUnauthorized so Post can refresh the token and retry, and a
+// 426 gets a hint, as it often means the LinkedIn-Version header is no longer
+// active.
+func annotateStatusError(err error, statusCode int, body []byte) error {
+	switch statusCode {
+	case http.StatusUnauthorized:
+		return errors.Join(err, errUnauthorized)
+	case http.StatusUpgradeRequired:
+		return fmt.Errorf("%w; LinkedIn API version likely inactive. Set an active 'LinkedInVersion' in config (e.g. 202601) or remove to use default. Response: %s", err, string(body))
 	}
 	return err
 }
@@ -223,13 +231,7 @@ func initializeImageUpload(ctx context.Context, personURN, accessToken string, l
 
 	if resp.StatusCode != http.StatusOK {
 		err := fmt.Errorf("image upload initialization failed. Status: %s: %s", resp.Status, string(body))
-		if resp.StatusCode == http.StatusUnauthorized {
-			err = errors.Join(err, errUnauthorized)
-		} else if resp.StatusCode == http.StatusUpgradeRequired {
-			// 426 often indicates a non-active LinkedIn-Version header.
-			// Provide a clear hint to configure a valid version.
-			err = fmt.Errorf("%w; LinkedIn API version likely inactive. Set an active 'LinkedInVersion' in config (e.g. 202601) or remove to use default. Response: %s", err, string(body))
-		}
+		err = annotateStatusError(err, resp.StatusCode, body)
 		return "", "", err
 	}
 

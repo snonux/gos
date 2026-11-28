@@ -68,7 +68,7 @@ func Post(ctx context.Context, args config.Args, sizeLimit int, en entry.Entry) 
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("unexpected status code: %d\n%s\n",
+		return fmt.Errorf("unexpected status code %d: %s",
 			resp.StatusCode, string(body))
 	}
 	return nil

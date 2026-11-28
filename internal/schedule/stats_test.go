@@ -12,11 +12,7 @@ import (
 
 func TestGatherPostedStats(t *testing.T) {
 	// Create a temporary directory for test files
-	tmpDir, err := os.MkdirTemp("", "gos_stats_test_*")
-	if err != nil {
-		t.Fatalf("Failed to create temp dir: %v", err)
-	}
-	defer os.RemoveAll(tmpDir)
+	tmpDir := t.TempDir()
 
 	// Create test posted files with different timestamps
 	now := time.Now()
@@ -76,7 +72,7 @@ func TestGatherPostedStats(t *testing.T) {
 	lookbackTime := now.AddDate(0, 0, -7) // 7 days lookback
 	cfg := config.Config{}                // Empty config (no pause)
 
-	err = s.gatherPostedStats(tmpDir, lookbackTime, cfg)
+	err := s.gatherPostedStats(tmpDir, lookbackTime, cfg)
 	if err != nil {
 		t.Fatalf("gatherPostedStats failed: %v", err)
 	}
@@ -125,17 +121,13 @@ func TestGatherPostedStats(t *testing.T) {
 
 func TestGatherPostedStatsEmptyDir(t *testing.T) {
 	// Create a temporary directory with no files
-	tmpDir, err := os.MkdirTemp("", "gos_stats_empty_test_*")
-	if err != nil {
-		t.Fatalf("Failed to create temp dir: %v", err)
-	}
-	defer os.RemoveAll(tmpDir)
+	tmpDir := t.TempDir()
 
 	s := &stats{}
 	lookbackTime := time.Now().AddDate(0, 0, -7)
 	cfg := config.Config{} // Empty config (no pause)
 
-	err = s.gatherPostedStats(tmpDir, lookbackTime, cfg)
+	err := s.gatherPostedStats(tmpDir, lookbackTime, cfg)
 	if err != nil {
 		t.Fatalf("gatherPostedStats failed: %v", err)
 	}
@@ -153,11 +145,7 @@ func TestGatherPostedStatsEmptyDir(t *testing.T) {
 
 func TestGatherPostedStatsWithPause(t *testing.T) {
 	// Create a temporary directory for test files
-	tmpDir, err := os.MkdirTemp("", "gos_stats_pause_test_*")
-	if err != nil {
-		t.Fatalf("Failed to create temp dir: %v", err)
-	}
-	defer os.RemoveAll(tmpDir)
+	tmpDir := t.TempDir()
 
 	// Create test scenario:
 	// - Analysis period: 10 days ago to now
@@ -207,7 +195,7 @@ func TestGatherPostedStatsWithPause(t *testing.T) {
 	s := &stats{}
 	lookbackTime := now.AddDate(0, 0, -10) // 10 days lookback
 
-	err = s.gatherPostedStats(tmpDir, lookbackTime, cfg)
+	err := s.gatherPostedStats(tmpDir, lookbackTime, cfg)
 	if err != nil {
 		t.Fatalf("gatherPostedStats failed: %v", err)
 	}
