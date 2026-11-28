@@ -22,8 +22,8 @@ func run(ctx context.Context, args config.Args) error {
 	now := time.Now().Unix()
 	printLogo()
 
-	// Check if posting is paused
-	if err := checkPauseStatus(args); err != nil {
+	// A pause skips the whole run, including compose and queue operations.
+	if paused, err := checkPauseStatus(args); err != nil || paused {
 		return err
 	}
 
@@ -39,9 +39,11 @@ func run(ctx context.Context, args config.Args) error {
 		return err
 	}
 
-	// Check run interval
-	if err := checkRunInterval(args); err != nil {
-		return err
+	// Queueing above always happens; posting only once the interval passed.
+	// LastRunEpoch is left untouched so the interval keeps counting from the
+	// last run that actually posted.
+	if !runIntervalReached(args, now) {
+		return nil
 	}
 
 	// Post to platforms
@@ -49,9 +51,22 @@ func run(ctx context.Context, args config.Args) error {
 		return err
 	}
 
-	// Update last run time
-	args.Config.LastRunEpoch = now
-	return args.Config.WriteToDisk(args.ConfigPath)
+	return saveLastRun(args, now)
+}
+
+// saveLastRun records the time of this run in the config file. It re-reads
+// the file first instead of writing args.Config: args.Config is the copy
+// loaded at startup, and platforms may have written newer state to disk in
+// the meantime (e.g. a fresh LinkedIn OAuth2 token). Writing the startup copy
+// would put the old, expired token back and force a new browser login on
+// every run.
+func saveLastRun(args config.Args, now int64) error {
+	conf, err := config.New(args.ConfigPath, false)
+	if err != nil {
+		return err
+	}
+	conf.LastRunEpoch = now
+	return conf.WriteToDisk(args.ConfigPath)
 }
 
 func runPlatform(ctx context.Context, args config.Args, platform platforms.Platform, sizeLimit int) error {
@@ -74,17 +89,17 @@ func runPlatform(ctx context.Context, args config.Args, platform platforms.Platf
 	return err
 }
 
-func checkPauseStatus(args config.Args) error {
-	// Check if posting is paused
+// checkPauseStatus reports whether posting is paused by the config's
+// PauseStart/PauseEnd period, so that run can stop early.
+func checkPauseStatus(args config.Args) (bool, error) {
 	paused, err := args.Config.IsPaused()
 	if err != nil {
-		return fmt.Errorf("error checking pause status: %w", err)
+		return false, fmt.Errorf("error checking pause status: %w", err)
 	}
 	if paused {
 		colour.Infoln("Posting is paused until", args.Config.PauseEnd, "- skipping all posts")
-		return nil
 	}
-	return nil
+	return paused, nil
 }
 
 func handleComposeMode(args config.Args) error {
@@ -105,14 +120,15 @@ func runQueueOperations(args config.Args) error {
 	return nil
 }
 
-func checkRunInterval(args config.Args) error {
-	now := time.Now().Unix()
+// runIntervalReached reports whether at least args.RunInterval has passed
+// since the last run that posted, so that run may post now.
+func runIntervalReached(args config.Args, now int64) bool {
 	sinceLastRun := time.Duration(now-args.Config.LastRunEpoch) * time.Second
 	if sinceLastRun < args.RunInterval {
 		colour.Infoln("Run interval of", args.RunInterval, "with", sinceLastRun, "not yet reached. Not posting anything!")
-		return nil
+		return false
 	}
-	return nil
+	return true
 }
 
 func postToPlatforms(ctx context.Context, args config.Args) error {
