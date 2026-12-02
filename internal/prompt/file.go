@@ -125,6 +125,8 @@ func editViaTxtCopy(editor, filePath string) error {
 	return os.WriteFile(filePath, edited, 0o600)
 }
 
+// runEditor runs editor on filePath attached to the terminal and returns its
+// exit error, if any.
 func runEditor(editor, filePath string) error {
 	cmd := exec.Command(editor, filePath)
 	cmd.Stdout = os.Stdout
