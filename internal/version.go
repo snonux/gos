@@ -6,7 +6,7 @@ import (
 	"github.com/snonux/gos/internal/table"
 )
 
-const versionStr = "v1.3.6"
+const versionStr = "v1.3.7"
 
 func printVersion() {
 	table.New().
