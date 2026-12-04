@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gos/internal/entry"
+	"git.buetow.org/gos/internal/entry"
 )
 
 func TestInboxMarkdownPath(t *testing.T) {

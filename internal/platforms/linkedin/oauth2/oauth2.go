@@ -14,8 +14,8 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/snonux/gos/internal/colour"
-	"github.com/snonux/gos/internal/config"
+	"git.buetow.org/gos/internal/colour"
+	"git.buetow.org/gos/internal/config"
 	"golang.org/x/oauth2"
 	"golang.org/x/oauth2/linkedin"
 )

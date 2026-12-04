@@ -7,7 +7,7 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/snonux/gos/internal/colour"
+	"git.buetow.org/gos/internal/colour"
 )
 
 // Adapted from tasksamurai's urlRegex (https?://\S+); (?i) so HTTPS:// matches.

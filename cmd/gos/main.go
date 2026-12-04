@@ -1,7 +1,7 @@
 package main
 
 import (
-	"github.com/snonux/gos/internal"
+	"git.buetow.org/gos/internal"
 )
 
 func main() {

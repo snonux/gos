@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/snonux/gos/internal/config"
+	"git.buetow.org/gos/internal/config"
 )
 
 func TestSharePositive(t *testing.T) {

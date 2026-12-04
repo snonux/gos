@@ -11,7 +11,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/snonux/gos/internal/config"
+	"git.buetow.org/gos/internal/config"
 )
 
 // pngHeader is enough of a PNG for http.DetectContentType to say image/png.

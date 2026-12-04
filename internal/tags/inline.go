@@ -7,8 +7,8 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/snonux/gos/internal/oi"
-	"github.com/snonux/gos/internal/platforms"
+	"git.buetow.org/gos/internal/oi"
+	"git.buetow.org/gos/internal/platforms"
 )
 
 var inlineTagRE = regexp.MustCompile(`[.,:]`)

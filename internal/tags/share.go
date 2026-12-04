@@ -4,8 +4,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/snonux/gos/internal/config"
-	"github.com/snonux/gos/internal/platforms"
+	"git.buetow.org/gos/internal/config"
+	"git.buetow.org/gos/internal/platforms"
 )
 
 // Share tags.

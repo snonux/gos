@@ -9,9 +9,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/snonux/gos/internal/colour"
-	"github.com/snonux/gos/internal/oi"
-	"github.com/snonux/gos/internal/table"
+	"git.buetow.org/gos/internal/colour"
+	"git.buetow.org/gos/internal/oi"
+	"git.buetow.org/gos/internal/table"
 )
 
 var (

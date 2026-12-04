@@ -6,7 +6,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/snonux/gos/internal/config"
+	"git.buetow.org/gos/internal/config"
 )
 
 func TestTryCredsEmpty(t *testing.T) {

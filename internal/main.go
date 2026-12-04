@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/snonux/gos/internal/config"
-	"github.com/snonux/gos/internal/schedule"
+	"git.buetow.org/gos/internal/config"
+	"git.buetow.org/gos/internal/schedule"
 )
 
 // Main is the entry point for the Gos application.

@@ -16,9 +16,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/snonux/gos/internal/colour"
-	"github.com/snonux/gos/internal/config"
-	"github.com/snonux/gos/internal/oi"
+	"git.buetow.org/gos/internal/colour"
+	"git.buetow.org/gos/internal/config"
+	"git.buetow.org/gos/internal/oi"
 	"golang.org/x/net/html"
 )
 

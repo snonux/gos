@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/snonux/gos/internal/config"
+	"git.buetow.org/gos/internal/config"
 )
 
 // TestSaveLastRunKeepsNewerDiskState guards against the bug where run wrote

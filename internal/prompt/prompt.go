@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/snonux/gos/internal/colour"
-	"github.com/snonux/gos/internal/table"
+	"git.buetow.org/gos/internal/colour"
+	"git.buetow.org/gos/internal/table"
 )
 
 func Acknowledge(messages ...string) error {

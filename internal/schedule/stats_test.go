@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/snonux/gos/internal/config"
-	"github.com/snonux/gos/internal/timestamp"
+	"git.buetow.org/gos/internal/config"
+	"git.buetow.org/gos/internal/timestamp"
 )
 
 func TestGatherPostedStats(t *testing.T) {

@@ -7,13 +7,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/snonux/gos/internal/colour"
-	"github.com/snonux/gos/internal/config"
-	"github.com/snonux/gos/internal/entry"
-	"github.com/snonux/gos/internal/oi"
-	"github.com/snonux/gos/internal/platforms"
-	"github.com/snonux/gos/internal/tags"
-	"github.com/snonux/gos/internal/timestamp"
+	"git.buetow.org/gos/internal/colour"
+	"git.buetow.org/gos/internal/config"
+	"git.buetow.org/gos/internal/entry"
+	"git.buetow.org/gos/internal/oi"
+	"git.buetow.org/gos/internal/platforms"
+	"git.buetow.org/gos/internal/tags"
+	"git.buetow.org/gos/internal/timestamp"
 )
 
 // Strictly, we only operate on .txt files, but we also accept .md as Obsidian creates only .md files.

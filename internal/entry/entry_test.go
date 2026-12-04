@@ -10,7 +10,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/snonux/gos/internal/timestamp"
+	"git.buetow.org/gos/internal/timestamp"
 )
 
 func TestEntry(t *testing.T) {

@@ -11,12 +11,12 @@ import (
 	"os"
 	"time"
 
-	"github.com/snonux/gos/internal/colour"
-	"github.com/snonux/gos/internal/config"
-	"github.com/snonux/gos/internal/entry"
-	"github.com/snonux/gos/internal/platforms/linkedin/oauth2"
-	"github.com/snonux/gos/internal/preview"
-	"github.com/snonux/gos/internal/prompt"
+	"git.buetow.org/gos/internal/colour"
+	"git.buetow.org/gos/internal/config"
+	"git.buetow.org/gos/internal/entry"
+	"git.buetow.org/gos/internal/platforms/linkedin/oauth2"
+	"git.buetow.org/gos/internal/preview"
+	"git.buetow.org/gos/internal/prompt"
 )
 
 var errUnauthorized = errors.New("unauthorized access, refresh or create token?")

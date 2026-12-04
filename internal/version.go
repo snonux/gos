@@ -3,7 +3,7 @@ package internal
 import (
 	"fmt"
 
-	"github.com/snonux/gos/internal/table"
+	"git.buetow.org/gos/internal/table"
 )
 
 const versionStr = "v1.4.0"

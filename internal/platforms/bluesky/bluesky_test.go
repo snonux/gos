@@ -7,8 +7,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/snonux/gos/internal/config"
-	"github.com/snonux/gos/internal/entry"
+	"git.buetow.org/gos/internal/config"
+	"git.buetow.org/gos/internal/entry"
 )
 
 func queuedEntry(t *testing.T, content string) entry.Entry {

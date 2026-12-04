@@ -12,9 +12,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/snonux/gos/internal/oi"
-	"github.com/snonux/gos/internal/prompt"
-	"github.com/snonux/gos/internal/timestamp"
+	"git.buetow.org/gos/internal/oi"
+	"git.buetow.org/gos/internal/prompt"
+	"git.buetow.org/gos/internal/timestamp"
 )
 
 // State represents the lifecycle state of an entry.

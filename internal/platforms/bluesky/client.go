@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/snonux/gos/internal/colour"
+	"git.buetow.org/gos/internal/colour"
 )
 
 const (

@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/snonux/gos/internal/colour"
+	"git.buetow.org/gos/internal/colour"
 )
 
 // Config holds the application configuration loaded from the JSON config file.

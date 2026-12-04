@@ -9,9 +9,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/snonux/gos/internal/config"
-	"github.com/snonux/gos/internal/entry"
-	"github.com/snonux/gos/internal/platforms"
+	"git.buetow.org/gos/internal/config"
+	"git.buetow.org/gos/internal/entry"
+	"git.buetow.org/gos/internal/platforms"
 )
 
 const maxLinkLength = 80

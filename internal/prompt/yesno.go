@@ -6,7 +6,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/snonux/gos/internal/colour"
+	"git.buetow.org/gos/internal/colour"
 )
 
 // YesNo asks a yes/no question on stdin. It returns true for y/yes and false for n/no.

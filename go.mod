@@ -1,4 +1,4 @@
-module github.com/snonux/gos
+module git.buetow.org/gos
 
 go 1.25.0
 

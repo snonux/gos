@@ -5,14 +5,14 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/snonux/gos/internal/colour"
-	"github.com/snonux/gos/internal/config"
-	"github.com/snonux/gos/internal/entry"
-	"github.com/snonux/gos/internal/platforms/bluesky"
-	"github.com/snonux/gos/internal/platforms/linkedin"
-	"github.com/snonux/gos/internal/platforms/mastodon"
-	"github.com/snonux/gos/internal/platforms/noop"
-	"github.com/snonux/gos/internal/platforms/snonux"
+	"git.buetow.org/gos/internal/colour"
+	"git.buetow.org/gos/internal/config"
+	"git.buetow.org/gos/internal/entry"
+	"git.buetow.org/gos/internal/platforms/bluesky"
+	"git.buetow.org/gos/internal/platforms/linkedin"
+	"git.buetow.org/gos/internal/platforms/mastodon"
+	"git.buetow.org/gos/internal/platforms/noop"
+	"git.buetow.org/gos/internal/platforms/snonux"
 )
 
 type Platform string

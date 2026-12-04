@@ -6,13 +6,13 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/snonux/gos/internal/colour"
-	"github.com/snonux/gos/internal/config"
-	"github.com/snonux/gos/internal/platforms"
-	"github.com/snonux/gos/internal/prompt"
-	"github.com/snonux/gos/internal/queue"
-	"github.com/snonux/gos/internal/schedule"
-	"github.com/snonux/gos/internal/summary"
+	"git.buetow.org/gos/internal/colour"
+	"git.buetow.org/gos/internal/config"
+	"git.buetow.org/gos/internal/platforms"
+	"git.buetow.org/gos/internal/prompt"
+	"git.buetow.org/gos/internal/queue"
+	"git.buetow.org/gos/internal/schedule"
+	"git.buetow.org/gos/internal/summary"
 )
 
 func run(ctx context.Context, args config.Args) error {
