@@ -15,6 +15,7 @@ import (
 	"github.com/snonux/gos/internal/config"
 	"github.com/snonux/gos/internal/entry"
 	"github.com/snonux/gos/internal/platforms/linkedin/oauth2"
+	"github.com/snonux/gos/internal/preview"
 	"github.com/snonux/gos/internal/prompt"
 )
 
@@ -87,7 +88,7 @@ func post(ctx context.Context, args config.Args, sizeLimit int, en entry.Entry) 
 
 	newCtx, cancel := context.WithTimeout(ctx, linkedInTimeout)
 	defer cancel()
-	prev, err := NewPreview(newCtx, args, urls)
+	prev, err := preview.New(newCtx, args, urls)
 	if err != nil {
 		return err
 	}
@@ -98,7 +99,7 @@ func post(ctx context.Context, args config.Args, sizeLimit int, en entry.Entry) 
 }
 
 // https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/posts-api
-func postMessageToLinkedInAPI(ctx context.Context, personID, accessToken, content string, prev preview, liVersion string) error {
+func postMessageToLinkedInAPI(ctx context.Context, personID, accessToken, content string, prev preview.Preview, liVersion string) error {
 	const linkedInPostsURL = "https://api.linkedin.com/rest/posts"
 
 	personURN := fmt.Sprintf("urn:li:person:%s", personID)

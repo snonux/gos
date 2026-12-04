@@ -1,4 +1,4 @@
-package linkedin
+package preview
 
 import (
 	"context"
@@ -28,15 +28,39 @@ func TestPreviewExtract(t *testing.T) {
 `)
 	)
 
-	title, imageURL, err := extract("https://free.beer:666/bar/", mockHTML)
+	meta, err := extract("https://free.beer:666/bar/", mockHTML)
 	if err != nil {
 		t.Error(err)
 	}
-	if title != expectedTitle {
-		t.Errorf("expected title '%s' but got '%s'", expectedTitle, title)
+	if meta.title != expectedTitle {
+		t.Errorf("expected title '%s' but got '%s'", expectedTitle, meta.title)
 	}
-	if imageURL != expectedImageURL {
-		t.Errorf("expected imageURL '%s' but got '%s'", expectedImageURL, imageURL)
+	if meta.imageURL != expectedImageURL {
+		t.Errorf("expected imageURL '%s' but got '%s'", expectedImageURL, meta.imageURL)
+	}
+	if meta.description != "" {
+		t.Errorf("expected no description but got '%s'", meta.description)
+	}
+}
+
+// TestPreviewExtractDescription checks that og:description wins over the
+// plain meta description, and that the plain one is used as a fallback.
+func TestPreviewExtractDescription(t *testing.T) {
+	table := map[string]string{
+		`<html><head><title>T</title>
+			<meta name="description" content="plain">
+			<meta property="og:description" content=" open graph ">
+		</head></html>`: "open graph",
+		`<html><head><title>T</title>
+			<meta name="Description" content="plain">
+		</head></html>`: "plain",
+		`<html><head><title>T</title></head></html>`: "",
+	}
+	for page, want := range table {
+		meta, _ := extract("https://foo.zone/", strings.NewReader(page))
+		if meta.description != want {
+			t.Errorf("expected description %q but got %q for %s", want, meta.description, page)
+		}
 	}
 }
 
@@ -48,7 +72,7 @@ func TestNewPreviewIgnoresForbiddenPage(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	prev, err := NewPreview(context.Background(), config.Args{
+	prev, err := New(context.Background(), config.Args{
 		CacheDir: t.TempDir(),
 	}, []string{srv.URL})
 	if err != nil {
@@ -96,7 +120,7 @@ func TestNewPreviewIgnoresForbiddenImage(t *testing.T) {
 	defer srv.Close()
 
 	cacheDir := t.TempDir()
-	prev, err := NewPreview(context.Background(), config.Args{
+	prev, err := New(context.Background(), config.Args{
 		CacheDir: cacheDir,
 	}, []string{srv.URL})
 	if err != nil {

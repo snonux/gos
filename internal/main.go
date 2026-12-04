@@ -22,10 +22,11 @@ func Main(composeModeDefault bool) {
 	version := flag.Bool("version", false, "Display version")
 	composeMode := flag.Bool("compose", composeModeDefault, "Compose a new entry")
 	gosDir := flag.String("gosDir", filepath.Join(os.Getenv("HOME"), ".gosdir"), "Gos' queue and DB directory")
-	// cacheDir := flag.String("cacheDir", filepath.Join(*gosDir, "cache"), "Go's cache dir")
+	// The default depends on -gosDir, which is only known after parsing.
+	cacheDir := flag.String("cacheDir", "", "Gos' cache dir, e.g. for link preview images (default: <gosDir>/cache)")
 	browser := flag.String("browser", "firefox", "OAuth2 browser")
 	configPath := flag.String("configPath", filepath.Join(os.Getenv("HOME"), ".config/gos/gos.json"), "Gos' config file path")
-	platforms := flag.String("platforms", "Mastodon:500,LinkedIn:1000,Noop:2000,Snonux:2000", "Platforms enabled plus their post size limits")
+	platforms := flag.String("platforms", "Mastodon:500,LinkedIn:1000,Bluesky:300,Noop:2000,Snonux:2000", "Platforms enabled plus their post size limits")
 	target := flag.Int("target", 2, "How many posts per week are the target?")
 	minQueued := flag.Int("minQueued", 42, "Minimum of queued items until printing a warn message!")
 	maxDaysQueued := flag.Int("maxDaysQueued", 365*2, "Maximum days worth of queued posts until target++ and pauseDays--")
@@ -45,10 +46,18 @@ func Main(composeModeDefault bool) {
 		return
 	}
 
+	// Link preview images (LinkedIn, Bluesky) are downloaded into the cache
+	// dir. It must never be empty: it used to be, so every thumbnail download
+	// failed and posts silently went out without a preview image.
+	if *cacheDir == "" {
+		*cacheDir = filepath.Join(*gosDir, "cache")
+	}
+
 	// Create args from parsed flags
 	args := config.Args{
 		DryRun:          *dry,
 		GosDir:          *gosDir,
+		CacheDir:        *cacheDir,
 		Target:          *target,
 		MinQueued:       *minQueued,
 		MaxDaysQueued:   *maxDaysQueued,

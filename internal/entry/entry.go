@@ -133,21 +133,31 @@ func (en *Entry) Name() string {
 	return strings.Join(parts[:offset], ".")
 }
 
-// Returns the content and also checks for the size limit
+// ContentWithLimit returns the content and URLs, making sure the content is
+// at most sizeLimit bytes long (see ContentWithLimitFunc).
 func (en Entry) ContentWithLimit(sizeLimit int) (string, []string, error) {
+	return en.ContentWithLimitFunc(sizeLimit, func(content string) int { return len(content) })
+}
+
+// ContentWithLimitFunc returns the content and URLs, making sure that
+// measure(content) is at most sizeLimit. Platforms count length differently
+// (bytes for most, displayed characters with shortened URLs for Bluesky), so
+// the caller supplies the measure. While the content is too long, the user
+// is asked to shorten it in the editor and it is checked again.
+func (en Entry) ContentWithLimitFunc(sizeLimit int, measure func(string) int) (string, []string, error) {
 	content, urls, err := en.Content()
 	if err != nil {
 		return "", urls, err
 	}
-	if len(content) > sizeLimit {
-		err := fmt.Errorf("%w (%d > %d)", ErrSizeLimitExceeded, len(content), sizeLimit)
+	if size := measure(content); size > sizeLimit {
+		err := fmt.Errorf("%w (%d > %d)", ErrSizeLimitExceeded, size, sizeLimit)
 		if err2 := prompt.Acknowledge("You need to shorten the content as "+err.Error(), content); err2 != nil {
 			return "", urls, errors.Join(err, err2)
 		}
 		if err2 := en.Edit(); err2 != nil {
 			return "", urls, errors.Join(err, err2)
 		}
-		return en.ContentWithLimit(sizeLimit)
+		return en.ContentWithLimitFunc(sizeLimit, measure)
 	}
 	return content, urls, nil
 }

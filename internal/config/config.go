@@ -28,6 +28,15 @@ type Config struct {
 	LinkedInAccessToken string `json:"LinkedInAccessToken,omitempty"`
 	// Will be updated by gos automatically, after successful oauth2
 	LinkedInPersonID string `json:"LinkedInPersonID,omitempty"`
+	// Bluesky account handle, e.g. "foo.bsky.social" or a custom domain.
+	BlueskyHandle string `json:"BlueskyHandle,omitempty"`
+	// Bluesky app password (Settings -> Privacy and security -> App
+	// passwords), not the account password. gos logs in with it on every
+	// post, so no Bluesky session tokens are stored here.
+	BlueskyAppPassword string `json:"BlueskyAppPassword,omitempty"`
+	// Optional Bluesky PDS base URL. Leave empty for https://bsky.social;
+	// only needed for self-hosted PDSes.
+	BlueskyPDS string `json:"BlueskyPDS,omitempty"`
 	// Pause posting between these dates (format: "2006-01-02")
 	PauseStart string `json:"PauseStart,omitempty"`
 	PauseEnd   string `json:"PauseEnd,omitempty"`

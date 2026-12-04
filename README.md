@@ -8,14 +8,15 @@ I used Buffer.com to schedule and post my social media messages for a long time.
 
 ## Gos features
 
-* Mastodon and LinkedIn support.
+* Mastodon, LinkedIn and Bluesky support.
 * Dry run mode for testing posts without actually publishing.
 * Configurable via flags and environment variables.
 * Easy to integrate into automated workflows.
 * OAuth2 authentication for LinkedIn.
-* Image previews for LinkedIn posts.
+* Image previews for LinkedIn posts and link cards for Bluesky posts.
+* Clickable links and hashtags on Bluesky, with long URLs shortened for display.
 
-Besides Mastodon and LinkedIn, there is also a pseudo-platform called "Noop," which exists solely to keep track of things (e.g., for later Gemini summaries) without actually posting anything to a real social media platform.
+Besides Mastodon, LinkedIn and Bluesky, there is also a pseudo-platform called "Noop," which exists solely to keep track of things (e.g., for later Gemini summaries) without actually posting anything to a real social media platform.
 
 ## Installation
 
@@ -68,7 +69,9 @@ Example Configuration File (`~/.config/gos/gos.json`):
   "LinkedInClientID": "your-linkedin-client-id",
   "LinkedInSecret": "your-linkedin-client-secret",
   "LinkedInRedirectURL": "http://localhost:8080/callback",
-  "LinkedInVersion": ""  
+  "LinkedInVersion": "",
+  "BlueskyHandle": "yourname.bsky.social",
+  "BlueskyAppPassword": "xxxx-xxxx-xxxx-xxxx"
 }
 ```
 
@@ -95,6 +98,9 @@ Example with pause period configured:
 * `LinkedInVersion`: (Optional) LinkedIn API version header value (e.g., `202502`). Set this if you receive 426 Upgrade Required with `NONEXISTENT_VERSION`. Leave empty to omit the header and use LinkedIn's default.
 * `LinkedInAccessToken`: Gos will automatically update this after successful OAuth2 authentication with LinkedIn.
 * `LinkedInPersonID`: Gos will automatically update this after successful OAuth2 authentication with LinkedIn.
+* `BlueskyHandle`: Your Bluesky handle, e.g. `yourname.bsky.social` or your own domain.
+* `BlueskyAppPassword`: A Bluesky app password (see below), not your account password.
+* `BlueskyPDS`: (Optional) Base URL of your Bluesky PDS. Leave it out for the default `https://bsky.social`; only needed if you host your own PDS.
 * `PauseStart`: (Optional) Start date for pausing all posts in YYYY-MM-DD format.
 * `PauseEnd`: (Optional) End date for pausing all posts in YYYY-MM-DD format.
 
@@ -105,6 +111,27 @@ LinkedIn requires an active API version via the `LinkedIn-Version` header for so
 `Status: 426 Upgrade Required {"code":"NONEXISTENT_VERSION","message":"Requested version <date> is not active"}`
 
 set an active version string (e.g., `202502`) in the `LinkedInVersion` field of your config. You can also clear the field to omit the header and fall back to LinkedIn's default version.
+
+### Bluesky setup
+
+Bluesky needs no developer app or OAuth2 flow, just an account:
+
+1. Create a (free) account at [bsky.app](https://bsky.app) - the posts are published as this account.
+2. Create an app password under Settings → Privacy and security → App passwords. It looks like `xxxx-xxxx-xxxx-xxxx` and can be revoked any time without changing your login password.
+3. Put your handle and the app password into `BlueskyHandle` and `BlueskyAppPassword` of the config file.
+
+Gos logs in with the app password whenever it posts, so no Bluesky tokens are stored in the config file. As Bluesky is enabled by default, Gos stops with a "bluesky not configured" error until these fields are set (or until you remove Bluesky from `-platforms`).
+
+Bluesky does not make links and hashtags in the post text clickable by itself, so Gos does it when posting. URLs are shown without their scheme and cut to 30 characters (ending in `…`), while the link still points to the full URL; the first URL also gets a link card with the page's title, description and image. The `Bluesky:300` size limit counts characters of this *displayed* text, so a long URL only counts with 30 characters.
+
+Only new posts are queued for a newly enabled platform. To give Bluesky the backlog of your already queued posts once, copy them over from another platform, e.g.:
+
+```sh
+mkdir -p ~/.gosdir/db/platforms/bluesky
+cp ~/.gosdir/db/platforms/mastodon/*.queued ~/.gosdir/db/platforms/bluesky/
+```
+
+Posts longer than Bluesky's limit will ask to be shortened in your editor when they come up for posting.
 
 ### Automatically managed fields
 
@@ -141,7 +168,7 @@ Flags control the tool's behaviour. Below are several common ways to invoke Gos 
 * `-cacheDir`: Directory for cache files (default: `<gosDir>/cache`).
 * `-browser`: Browser to use for OAuth2 (default: `firefox`).
 * `-configPath`: Path to the config file (default: `~/.config/gos/gos.json`).
-* `-platforms`: Enabled platforms and size limits (default: `Mastodon:500,LinkedIn:1000,Noop:2000`).
+* `-platforms`: Enabled platforms and size limits (default: `Mastodon:500,LinkedIn:1000,Bluesky:300,Noop:2000,Snonux:2000`). Bluesky's limit counts characters of the displayed text, with URLs shortened (see Bluesky setup); the other limits count bytes.
 * `-target`: Target posts per week (default: `4`).
 * `-minQueued`: Minimum queued items before warning (default: `10`).
 * `-maxDaysQueued`: Max days worth of queued posts before `target++` and `pauseDays--` (default: `1000`).
@@ -192,13 +219,13 @@ Maybe add a link here: https://foo.zone
 #foo #cool #gos #golang
 ```
 
-The message is just arbitrary text, and, besides inline share tags (see later in this document) at the beginning, Gos does not parse any of the content other than ensuring the overall allowed size for the social media platform isn't exceeded. If it exceeds the limit, Gos will prompt you to edit the post using your standard text editor (as specified by the `EDITOR` environment variable). When posting, all the hyperlinks, hashtags, etc., are interpreted by the social platforms themselves (e.g., Mastodon, LinkedIn).
+The message is just arbitrary text, and, besides inline share tags (see later in this document) at the beginning, Gos does not parse any of the content other than ensuring the overall allowed size for the social media platform isn't exceeded. If it exceeds the limit, Gos will prompt you to edit the post using your standard text editor (as specified by the `EDITOR` environment variable). When posting, all the hyperlinks, hashtags, etc., are interpreted by the social platforms themselves (e.g., Mastodon, LinkedIn). Bluesky is the exception: Gos marks up links and hashtags itself (see Bluesky setup).
 
 ### Adding share tags in the filename
 
 You can control which platforms a post is shared to, and manage other behaviours using tags embedded in the filename. Add tags in the format `share:platform1.-platform2` to target specific platforms within the filename. This instructs Gos to share the message only to `platform1` (e.g., Mastodon) and explicitly exclude `platform2` (e.g., LinkedIn). You can include multiple platforms by listing them after `share:`, separated by a `.`. Use the `-` symbol to exclude a platform.
 
-Currently, only `linkedin` and `mastodon` are supported, and the shortcuts `li` and `ma` also work.
+The supported platforms are `linkedin`, `mastodon`, `bluesky`, `noop` and `snonux`; the shortcuts `li`, `ma`, `bs`/`bsky`, `no` and `sno`/`sn` also work.
 
 **Examples:**
 

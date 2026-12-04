@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-Gos (Go Social Media) is a Go-based command-line tool for scheduling and managing social media posts to Mastodon and LinkedIn. It serves as a replacement for Buffer.com, allowing users to queue and schedule posts from the terminal.
+Gos (Go Social Media) is a Go-based command-line tool for scheduling and managing social media posts to Mastodon, LinkedIn and Bluesky. It serves as a replacement for Buffer.com, allowing users to queue and schedule posts from the terminal.
 
 ## Project Structure
 
@@ -17,10 +17,13 @@ gos/
 │   ├── entry/     # Post entry handling
 │   ├── oi/        # Output/input utilities
 │   ├── platforms/ # Social media platform implementations
+│   │   ├── bluesky/
 │   │   ├── linkedin/
 │   │   ├── mastodon/
 │   │   ├── noop/
+│   │   ├── snonux/
 │   │   └── platform.go
+│   ├── preview/   # Link preview scraping (LinkedIn, Bluesky)
 │   ├── prompt/    # User prompts
 │   ├── queue/     # Message queue management
 │   ├── schedule/  # Posting schedule logic

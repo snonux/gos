@@ -8,6 +8,7 @@ import (
 	"github.com/snonux/gos/internal/colour"
 	"github.com/snonux/gos/internal/config"
 	"github.com/snonux/gos/internal/entry"
+	"github.com/snonux/gos/internal/platforms/bluesky"
 	"github.com/snonux/gos/internal/platforms/linkedin"
 	"github.com/snonux/gos/internal/platforms/mastodon"
 	"github.com/snonux/gos/internal/platforms/noop"
@@ -17,6 +18,9 @@ import (
 type Platform string
 
 var aliases = map[string]string{
+	"bluesky":  "bluesky",
+	"bsky":     "bluesky",
+	"bs":       "bluesky",
 	"linkedin": "linkedin",
 	"li":       "linkedin",
 	"mastodon": "mastodon",
@@ -52,6 +56,8 @@ func (p Platform) Post(ctx context.Context, args config.Args, sizeLimit int, en 
 		err = mastodon.Post(ctx, args, sizeLimit, en)
 	case "linkedin":
 		err = linkedin.Post(ctx, args, sizeLimit, en)
+	case "bluesky":
+		err = bluesky.Post(ctx, args, sizeLimit, en)
 	case "noop":
 		err = noop.Post(ctx, args, sizeLimit, en)
 	case "snonux":
