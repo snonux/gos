@@ -6,7 +6,7 @@ import (
 	"git.buetow.org/gos/internal/table"
 )
 
-const versionStr = "v1.4.0"
+const versionStr = "v1.5.1"
 
 func printVersion() {
 	table.New().
