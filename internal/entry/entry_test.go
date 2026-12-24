@@ -184,7 +184,8 @@ func FuzzExtractURLs(f *testing.F) {
 
 // TestContentWithLimitFunc checks that the caller's measure, not the byte
 // length, decides whether content fits: "äöü" is 6 bytes but 3 runes.
-// (The over-limit path prompts on stdin, so it is not exercised here.)
+// (Content over the limit prompts on stdin unless it's a dry run. The tests of
+// Platform.Post cover both, so it is not exercised here.)
 func TestContentWithLimitFunc(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "post.txt.20241111-111111.queued")
 	if err := os.WriteFile(path, []byte("äöü https://foo.zone\n"), 0o600); err != nil {
@@ -192,7 +193,7 @@ func TestContentWithLimitFunc(t *testing.T) {
 	}
 	en := Entry{Path: path, State: Queued}
 
-	content, urls, err := en.ContentWithLimitFunc(20, utf8.RuneCountInString)
+	content, urls, err := en.ContentWithLimitFunc(20, utf8.RuneCountInString, false)
 	if err != nil {
 		t.Fatalf("expected content to fit by rune count, got %v", err)
 	}

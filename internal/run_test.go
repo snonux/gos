@@ -2,6 +2,7 @@ package internal
 
 import (
 	"context"
+	"io"
 	"os"
 	"path/filepath"
 	"testing"
@@ -87,6 +88,38 @@ func TestRunDryRunKeepsInterval(t *testing.T) {
 	}
 	if len(posted) != 1 {
 		t.Errorf("real run after dry run posted %q, want the draft", posted)
+	}
+}
+
+// TestRunDryRunKeepsQueue checks the posting stage of a dry run as a whole. It
+// must leave the entry queued and never prompt, not even to remind the user that
+// there are fewer than MinQueued entries.
+func TestRunDryRunKeepsQueue(t *testing.T) {
+	gosDir := t.TempDir()
+	queued := filepath.Join(gosDir, "db/platforms/mastodon/post.txt.20260101-000000.queued")
+	if err := os.MkdirAll(filepath.Dir(queued), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(queued, []byte("Hello #gos"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	args := config.Args{
+		GosDir:    gosDir,
+		DryRun:    true,
+		Platforms: map[string]int{"Mastodon": 500},
+		Target:    2,
+		MinQueued: 2,
+	}
+	answerPrompt(t, "y\n")
+
+	if err := run(context.Background(), args); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(queued); err != nil {
+		t.Errorf("dry run took the entry out of the queue: %v", err)
+	}
+	if unread, err := io.ReadAll(os.Stdin); err != nil || string(unread) != "y\n" {
+		t.Errorf("dry run prompted: unread stdin = %q (%v), want all of it", unread, err)
 	}
 }
 

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"git.buetow.org/gos/internal/colour"
 	"git.buetow.org/gos/internal/oi"
 	"git.buetow.org/gos/internal/prompt"
 	"git.buetow.org/gos/internal/timestamp"
@@ -134,30 +135,36 @@ func (en *Entry) Name() string {
 }
 
 // ContentWithLimit returns the content and URLs, making sure the content is
-// at most sizeLimit bytes long (see ContentWithLimitFunc).
-func (en Entry) ContentWithLimit(sizeLimit int) (string, []string, error) {
-	return en.ContentWithLimitFunc(sizeLimit, func(content string) int { return len(content) })
+// at most sizeLimit bytes long (see ContentWithLimitFunc, also for dryRun).
+func (en Entry) ContentWithLimit(sizeLimit int, dryRun bool) (string, []string, error) {
+	return en.ContentWithLimitFunc(sizeLimit, func(content string) int { return len(content) }, dryRun)
 }
 
 // ContentWithLimitFunc returns the content and URLs, making sure that
 // measure(content) is at most sizeLimit. Platforms count length differently
 // (bytes for most, displayed characters with shortened URLs for Bluesky), so
 // the caller supplies the measure. While the content is too long, the user
-// is asked to shorten it in the editor and it is checked again.
-func (en Entry) ContentWithLimitFunc(sizeLimit int, measure func(string) int) (string, []string, error) {
+// is asked to shorten it in the editor and it is checked again. A dry run must
+// neither prompt nor change the entry, so with dryRun it only warns about
+// content that is too long, and returns it as it is.
+func (en Entry) ContentWithLimitFunc(sizeLimit int, measure func(string) int, dryRun bool) (string, []string, error) {
 	content, urls, err := en.Content()
 	if err != nil {
 		return "", urls, err
 	}
 	if size := measure(content); size > sizeLimit {
 		err := fmt.Errorf("%w (%d > %d)", ErrSizeLimitExceeded, size, sizeLimit)
+		if dryRun {
+			colour.Warnln("Not asking to shorten", en.Path, "as dry-run enabled:", err)
+			return content, urls, nil
+		}
 		if err2 := prompt.Acknowledge("You need to shorten the content as "+err.Error(), content); err2 != nil {
 			return "", urls, errors.Join(err, err2)
 		}
 		if err2 := en.Edit(); err2 != nil {
 			return "", urls, errors.Join(err, err2)
 		}
-		return en.ContentWithLimitFunc(sizeLimit, measure)
+		return en.ContentWithLimitFunc(sizeLimit, measure, dryRun)
 	}
 	return content, urls, nil
 }

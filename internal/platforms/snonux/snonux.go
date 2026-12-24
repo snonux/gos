@@ -20,7 +20,7 @@ func Post(ctx context.Context, args config.Args, sizeLimit int, en entry.Entry) 
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	content, _, err := en.ContentWithLimit(sizeLimit)
+	content, _, err := en.ContentWithLimit(sizeLimit, args.DryRun)
 	if err != nil {
 		return err
 	}

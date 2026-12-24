@@ -38,6 +38,16 @@ func addCommonHeaders(req *http.Request, accessToken, liVersion string) {
 }
 
 func Post(ctx context.Context, args config.Args, sizeLimit int, en entry.Entry) error {
+	// A dry run must not get to post, which logs in to LinkedIn, prompts and
+	// posts.
+	if args.DryRun {
+		if _, _, err := en.ContentWithLimit(sizeLimit, true); err != nil {
+			return err
+		}
+		colour.Infoln("Not posting", en, "to LinkedIn as dry-run enabled")
+		return nil
+	}
+
 	err := post(ctx, args, sizeLimit, en)
 	if errors.Is(err, errUnauthorized) {
 		colour.Infoln(err, "=> trying to refresh LinkedIn access token")
@@ -53,10 +63,6 @@ func Post(ctx context.Context, args config.Args, sizeLimit int, en entry.Entry) 
 }
 
 func post(ctx context.Context, args config.Args, sizeLimit int, en entry.Entry) error {
-	if args.DryRun {
-		colour.Infoln("Not posting", en, "to LinkedIn as dry-run enabled")
-	}
-
 	// Pass the parent ctx: LinkedInCreds picks the right timeout itself. A
 	// stored token can be non-empty yet expired, so deciding the timeout here
 	// based on the token being empty ran the browser login under the short
@@ -65,7 +71,7 @@ func post(ctx context.Context, args config.Args, sizeLimit int, en entry.Entry) 
 	if err != nil {
 		return err
 	}
-	content, _, err := en.ContentWithLimit(sizeLimit)
+	content, _, err := en.ContentWithLimit(sizeLimit, false)
 	if err != nil {
 		return err
 	}

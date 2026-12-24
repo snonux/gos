@@ -69,7 +69,7 @@ func Post(ctx context.Context, args config.Args, sizeLimit int, en entry.Entry) 
 		return errNotConfigured
 	}
 	if args.DryRun {
-		if _, _, err := en.ContentWithLimitFunc(sizeLimit, displayLen); err != nil {
+		if _, _, err := en.ContentWithLimitFunc(sizeLimit, displayLen, true); err != nil {
 			return err
 		}
 		colour.Infoln("Not posting", en, "to Bluesky as dry-run enabled")
@@ -96,7 +96,7 @@ func Post(ctx context.Context, args config.Args, sizeLimit int, en entry.Entry) 
 // so it is checked (and the user asked to shorten it) until both hold.
 func confirm(en entry.Entry, sizeLimit int) (string, error) {
 	for {
-		content, _, err := en.ContentWithLimitFunc(sizeLimit, displayLen)
+		content, _, err := en.ContentWithLimitFunc(sizeLimit, displayLen, false)
 		if err != nil {
 			return "", err
 		}

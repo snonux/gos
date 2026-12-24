@@ -69,6 +69,10 @@ func (p Platform) Post(ctx context.Context, args config.Args, sizeLimit int, en 
 	if err != nil {
 		return err
 	}
+	if args.DryRun {
+		// Nothing was posted, so keep the entry queued for the next real run.
+		return nil
+	}
 	if err := en.MarkPosted(); err != nil {
 		return err
 	}
