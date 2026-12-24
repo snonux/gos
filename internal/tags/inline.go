@@ -13,8 +13,10 @@ import (
 
 var inlineTagRE = regexp.MustCompile(`[.,:]`)
 
-// Extracts the inline tags from the content ant inserts them into the file path.
-func InlineExtract(filePath string) (string, error) {
+// InlineExtract moves the inline tags from the content of filePath into its file
+// name and returns the new path. With dryRun it leaves the file alone, and the
+// returned path is only where a real run would move it to.
+func InlineExtract(filePath string, dryRun bool) (string, error) {
 	content, err := oi.SlurpAndTrim(filePath)
 	if err != nil {
 		return "", err
@@ -24,8 +26,8 @@ func InlineExtract(filePath string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if newFilePath == filePath {
-		return filePath, nil
+	if newFilePath == filePath || dryRun {
+		return newFilePath, nil
 	}
 
 	fmt.Print("\n")

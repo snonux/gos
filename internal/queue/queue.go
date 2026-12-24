@@ -29,7 +29,8 @@ func Run(args config.Args) error {
 	return nil
 }
 
-// Queue all *.txt into ./db/*.txt.STAMP.queued
+// Queue all *.txt into ./db/*.txt.STAMP.queued. A dry run only reports where
+// they would go.
 func queueEntries(args config.Args) error {
 	ch, err := oi.ReadDirCh(args.GosDir, find(args.GosDir, validExtensions...))
 	if err != nil {
@@ -37,12 +38,17 @@ func queueEntries(args config.Args) error {
 	}
 
 	for filePath := range ch {
-		if filePath, err = tags.InlineExtract(filePath); err != nil {
-			return err
-		}
-		en, err := entry.New(filePath)
+		extractedPath, err := tags.InlineExtract(filePath, args.DryRun)
 		if err != nil {
 			return err
+		}
+		en, err := entry.New(extractedPath)
+		if err != nil {
+			return err
+		}
+		if args.DryRun {
+			// Nothing was moved to extractedPath, the content is still here.
+			en.Path = filePath
 		}
 
 		hasHashtags, err := en.HasHashtags()
@@ -52,13 +58,14 @@ func queueEntries(args config.Args) error {
 		if !hasHashtags {
 			colour.Warnln("The following entry has got no hashtags:")
 		}
-		if !hasHashtags || en.HasTag("ask") {
+		// Don't prompt in a dry run: the prompt offers to edit or delete the file.
+		if !args.DryRun && (!hasHashtags || en.HasTag("ask")) {
 			if err := en.FileAction("Do you want to queue this"); err != nil {
 				return err
 			}
 		}
 
-		destPath := fmt.Sprintf("%s/db/%s.%s.queued", args.GosDir, filepath.Base(en.Path), timestamp.Now())
+		destPath := fmt.Sprintf("%s/db/%s.%s.queued", args.GosDir, filepath.Base(extractedPath), timestamp.Now())
 		if args.DryRun {
 			colour.Infoln("Not queueing entry", en.Path, "to", destPath, "as dry-run mode enabled")
 			continue
@@ -100,7 +107,7 @@ func queueEntriesToPlatforms(args config.Args) error {
 				colour.Infoln("Not queueing entry", en, "to platform", platform, "as it is excluded")
 				continue
 			}
-			if err := queuePlatform(en, args.GosDir, platform); err != nil {
+			if err := queuePlatform(en, args, platform); err != nil {
 				return err
 			}
 		}
@@ -120,12 +127,13 @@ func queueEntriesToPlatforms(args config.Args) error {
 	}
 
 	sixMonthsAgo := time.Now().AddDate(0, -6, 0)
-	return deleteFiles(trashDir, ".trash", sixMonthsAgo)
+	return deleteFiles(trashDir, ".trash", sixMonthsAgo, args.DryRun)
 }
 
-// Queue ./db/queued/*.txt.STAMP.queued to ./db/platforms/PLATFORM/*.txt.STAMP.queued
-func queuePlatform(en entry.Entry, gosDir string, platform platforms.Platform) error {
-	destDir := filepath.Join(gosDir, "db/platforms", platform.String())
+// Queue ./db/queued/*.txt.STAMP.queued to ./db/platforms/PLATFORM/*.txt.STAMP.queued.
+// A dry run only reports the copy.
+func queuePlatform(en entry.Entry, args config.Args, platform platforms.Platform) error {
+	destDir := filepath.Join(args.GosDir, "db/platforms", platform.String())
 	destPath := filepath.Join(destDir, filepath.Base(en.Path))
 	postedFile := fmt.Sprintf("%s.posted", strings.TrimSuffix(destPath, ".queued"))
 
@@ -135,11 +143,17 @@ func queuePlatform(en entry.Entry, gosDir string, platform platforms.Platform) e
 		return nil
 	}
 
+	if args.DryRun {
+		colour.Infoln("Not queueing", en.Path, "to", destPath, "as dry-run mode enabled")
+		return nil
+	}
 	colour.Infoln("Queuing", en.Path, "->", destPath)
 	return oi.CopyFile(en.Path, destPath)
 }
 
-func deleteFiles(path, suffix string, olderThan time.Time) error {
+// deleteFiles deletes the files in path that end in suffix and were last
+// modified before olderThan. A dry run only reports them.
+func deleteFiles(path, suffix string, olderThan time.Time, dryRun bool) error {
 	ch, err := oi.ReadDirCh(path, find(path, suffix))
 	if err != nil {
 		return err
@@ -150,6 +164,10 @@ func deleteFiles(path, suffix string, olderThan time.Time) error {
 			return err
 		}
 		if fileInfo.ModTime().Before(olderThan) {
+			if dryRun {
+				colour.Infoln("Not cleaning up", filePath, "as dry-run mode enabled")
+				continue
+			}
 			colour.Infoln("Cleaning up", filePath)
 			err := os.Remove(filePath)
 			if err != nil {

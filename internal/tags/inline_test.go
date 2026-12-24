@@ -1,10 +1,34 @@
 package tags
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 )
+
+// TestInlineExtractDryRun checks that a dry run returns the path of a real run
+// but keeps the file as it is.
+func TestInlineExtractDryRun(t *testing.T) {
+	const content = "share:ma My draft"
+	dir := t.TempDir()
+	filePath := filepath.Join(dir, "new.txt")
+	if err := os.WriteFile(filePath, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	newFilePath, err := InlineExtract(filePath, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.Join(dir, "new.share:mastodon.extracted.txt"); newFilePath != want {
+		t.Errorf("expected file path '%s' but got '%s'", want, newFilePath)
+	}
+	if got, err := os.ReadFile(filePath); err != nil || string(got) != content {
+		t.Errorf("expected unchanged content '%s' but got '%s' (err: %v)", content, got, err)
+	}
+}
 
 func TestInlineExtractTagsToFilePath(t *testing.T) {
 	const filePath = "./gosdir/foo.golang.rox.txt"
