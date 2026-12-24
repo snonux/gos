@@ -1,6 +1,7 @@
 package queue
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -29,8 +30,9 @@ func Run(args config.Args) error {
 	return nil
 }
 
-// Queue all *.txt into ./db/*.txt.STAMP.queued. A dry run only reports where
-// they would go.
+// Queue all *.txt into ./db/*.txt.STAMP.queued. Blank ones stay where they are:
+// there is nothing to post yet, and the prompt can't show an empty text. A dry
+// run only reports where the entries would go.
 func queueEntries(args config.Args) error {
 	ch, err := oi.ReadDirCh(args.GosDir, find(args.GosDir, validExtensions...))
 	if err != nil {
@@ -39,7 +41,10 @@ func queueEntries(args config.Args) error {
 
 	for filePath := range ch {
 		extractedPath, err := tags.InlineExtract(filePath, args.DryRun)
-		if err != nil {
+		if errors.Is(err, tags.ErrBlank) {
+			colour.Warnln("Not queueing entry", filePath, "as it has no text besides inline tags")
+			continue
+		} else if err != nil {
 			return err
 		}
 		en, err := entry.New(extractedPath)

@@ -54,14 +54,28 @@ func readFiles(t *testing.T, dir string) map[string]string {
 	return files
 }
 
+// readFilesUnstamped is readFiles with the time of queueing, which tests can't
+// know in advance, replaced by STAMP in the file names.
+func readFilesUnstamped(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	stamp := regexp.MustCompile(`\d{8}-\d{6}`)
+	files := make(map[string]string)
+	for name, content := range readFiles(t, dir) {
+		files[stamp.ReplaceAllString(name, "STAMP")] = content
+	}
+	return files
+}
+
 // TestRunDryRunChangesNothing has one case per step of a run that changes
 // files. The prompt is one of them, as it offers to edit or delete the draft.
+// Blank drafts have a case because they used to panic.
 func TestRunDryRunChangesNothing(t *testing.T) {
 	tests := map[string]map[string]string{
 		"inline tags":    {"new.txt": "share:mastodon My draft #tag"},
 		"prompt":         {"new.ask.txt": "Draft without hashtags"},
 		"platform queue": {"db/new.txt.20260101-000000.queued": "Queued #tag"},
 		"expired trash":  {"db/trashbin/old.trash": "Old #tag"},
+		"blank drafts":   {"blank.md": "", "blank.txt": " \n"},
 	}
 	for name, files := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -86,16 +100,37 @@ func TestRunQueuesAndCleansUp(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	stamp := regexp.MustCompile(`\d{8}-\d{6}`)
-	got := make(map[string]string)
-	for name, content := range readFiles(t, dir) {
-		got[stamp.ReplaceAllString(name, "STAMP")] = content
-	}
 	want := map[string]string{
 		"db/platforms/mastodon/new.share:mastodon.extracted.txt.STAMP.queued": "My draft #tag",
 		"db/trashbin/new.share:mastodon.extracted.txt.STAMP.trash":            "My draft #tag",
 	}
-	if !maps.Equal(got, want) {
+	if got := readFilesUnstamped(t, dir); !maps.Equal(got, want) {
 		t.Errorf("got files %q, want %q", got, want)
+	}
+}
+
+// TestRunKeepsBlankDrafts checks that a real run leaves drafts without any text
+// to post as they are, and still queues the draft after them.
+func TestRunKeepsBlankDrafts(t *testing.T) {
+	tests := map[string]string{
+		"blank.md":       "",
+		"blank.txt":      " \n",
+		"inlinetags.txt": "share:mastodon",
+	}
+	for name, content := range tests {
+		t.Run(name, func(t *testing.T) {
+			dir := newGosDir(t, map[string]string{name: content, "new.txt": "share:mastodon My draft #tag"})
+			if err := Run(config.Args{GosDir: dir, Platforms: testPlatforms}); err != nil {
+				t.Fatal(err)
+			}
+			want := map[string]string{
+				name: content,
+				"db/platforms/mastodon/new.share:mastodon.extracted.txt.STAMP.queued": "My draft #tag",
+				"db/trashbin/new.share:mastodon.extracted.txt.STAMP.trash":            "My draft #tag",
+			}
+			if got := readFilesUnstamped(t, dir); !maps.Equal(got, want) {
+				t.Errorf("got files %q, want %q", got, want)
+			}
+		})
 	}
 }

@@ -1,6 +1,7 @@
 package tags
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -13,9 +14,13 @@ import (
 
 var inlineTagRE = regexp.MustCompile(`[.,:]`)
 
+// ErrBlank is returned for a draft that has no text besides inline tags.
+var ErrBlank = errors.New("blank draft")
+
 // InlineExtract moves the inline tags from the content of filePath into its file
 // name and returns the new path. With dryRun it leaves the file alone, and the
-// returned path is only where a real run would move it to.
+// returned path is only where a real run would move it to. It also leaves a blank
+// draft alone, as its author may still be writing it, and returns ErrBlank.
 func InlineExtract(filePath string, dryRun bool) (string, error) {
 	content, err := oi.SlurpAndTrim(filePath)
 	if err != nil {
@@ -25,6 +30,9 @@ func InlineExtract(filePath string, dryRun bool) (string, error) {
 	newFilePath, newContent, err := inlineExtractTagsToFilePath(filePath, content)
 	if err != nil {
 		return "", err
+	}
+	if newContent == "" {
+		return "", ErrBlank
 	}
 	if newFilePath == filePath || dryRun {
 		return newFilePath, nil
@@ -60,8 +68,9 @@ func inlineExtractTagsFromContent(content string) ([]string, string, error) {
 		return strings.HasPrefix(tag, "share:")
 	}
 	parts := strings.Fields(content)
-	// First word must contain certain symbols to clarify as (inline) tags.
-	if !inlineTagRE.MatchString(parts[0]) {
+	// First word must contain certain symbols to clarify as (inline) tags. A
+	// blank draft has no first word, so it has no tags either.
+	if len(parts) == 0 || !inlineTagRE.MatchString(parts[0]) {
 		return []string{}, content, nil
 	}
 

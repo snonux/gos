@@ -44,6 +44,7 @@ func TestInlineExtractTagsToFilePath(t *testing.T) {
 		"share:sno this is the main content":       "./gosdir/foo.golang.rox.share:snonux.extracted.txt",
 		"share:bs:ma this is the main content":     "./gosdir/foo.golang.rox.share:bluesky:mastodon.extracted.txt",
 		"share,soon this will be shared soon":      "./gosdir/foo.golang.rox.share.soon.extracted.txt",
+		"":                                         filePath, // A blank draft has no tags to extract.
 	}
 
 	for content, expectedFilePath := range table {
