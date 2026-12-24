@@ -1,12 +1,94 @@
 package internal
 
 import (
+	"context"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
 	"git.buetow.org/gos/internal/config"
 )
+
+// runFromDisk runs gos with the config on disk, as Main does, and returns the
+// LastRunEpoch that is on disk afterwards.
+func runFromDisk(t *testing.T, args config.Args) int64 {
+	t.Helper()
+	var err error
+	if args.Config, err = config.New(args.ConfigPath, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := run(context.Background(), args); err != nil {
+		t.Fatal(err)
+	}
+	conf, err := config.New(args.ConfigPath, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return conf.LastRunEpoch
+}
+
+// answerPrompt makes answer the stdin for the rest of the test.
+func answerPrompt(t *testing.T, answer string) {
+	t.Helper()
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	orig := os.Stdin
+	os.Stdin = r
+	t.Cleanup(func() {
+		os.Stdin = orig
+		_ = r.Close()
+	})
+	if _, err := w.WriteString(answer); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestRunDryRunKeepsInterval guards against the bug where a dry run saved
+// LastRunEpoch, so that the next real run held back its posts for another run
+// interval. That real run must post, and save LastRunEpoch. The platform queue
+// is empty in the dry run, as only the real run queues the draft.
+func TestRunDryRunKeepsInterval(t *testing.T) {
+	gosDir := t.TempDir()
+	draft := filepath.Join(gosDir, "draft.share:noop.txt")
+	if err := os.WriteFile(draft, []byte("My draft #tag"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	args := config.Args{
+		GosDir:      gosDir,
+		DryRun:      true,
+		Platforms:   map[string]int{"Noop": 2000},
+		Target:      2,
+		RunInterval: time.Hour,
+		ConfigPath:  filepath.Join(t.TempDir(), "gos.json"),
+	}
+	lastRun := time.Now().Add(-2 * args.RunInterval).Unix()
+	if err := (config.Config{LastRunEpoch: lastRun}).WriteToDisk(args.ConfigPath); err != nil {
+		t.Fatal(err)
+	}
+
+	if got := runFromDisk(t, args); got != lastRun {
+		t.Errorf("LastRunEpoch after dry run = %d, want unchanged %d", got, lastRun)
+	}
+
+	args.DryRun = false
+	answerPrompt(t, "y\n")
+	if got := runFromDisk(t, args); got <= lastRun {
+		t.Errorf("LastRunEpoch after real run = %d, want later than %d", got, lastRun)
+	}
+	posted, err := filepath.Glob(filepath.Join(gosDir, "db/platforms/noop/*.posted"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(posted) != 1 {
+		t.Errorf("real run after dry run posted %q, want the draft", posted)
+	}
+}
 
 // TestSaveLastRunKeepsNewerDiskState guards against the bug where run wrote
 // its startup copy of the config back to disk, overwriting a LinkedIn token

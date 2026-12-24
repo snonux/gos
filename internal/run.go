@@ -51,6 +51,11 @@ func run(ctx context.Context, args config.Args) error {
 		return err
 	}
 
+	// Only real runs start a new interval. A dry run is just a simulation, so
+	// it must not make the next real run hold back its posts.
+	if args.DryRun {
+		return nil
+	}
 	return saveLastRun(args, now)
 }
 
