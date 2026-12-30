@@ -1,7 +1,6 @@
 package prompt
 
 import (
-	"bufio"
 	"errors"
 	"fmt"
 	"os"
@@ -28,7 +27,6 @@ func FileAction(question, content, filePath string, includeRandomOption ...bool)
 		Header(question).
 		TextBox(content).
 		MustRender()
-	reader := bufio.NewReader(os.Stdin)
 
 	includeRandom := len(includeRandomOption) > 0 && includeRandomOption[0] == RandomOption
 	var randomOption string
@@ -39,7 +37,7 @@ func FileAction(question, content, filePath string, includeRandomOption ...bool)
 	for {
 		fmt.Print("  ")
 		colour.Ackf("(y=yes/n=no/e=edit/d=delete%s):", randomOption)
-		input, err := reader.ReadString('\n')
+		input, err := readLine()
 		if err != nil {
 			return "", fmt.Errorf("error reading input: %w", err)
 		}

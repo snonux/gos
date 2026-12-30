@@ -2,6 +2,7 @@ package platforms
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -13,6 +14,7 @@ import (
 	"git.buetow.org/gos/internal/platforms/mastodon"
 	"git.buetow.org/gos/internal/platforms/noop"
 	"git.buetow.org/gos/internal/platforms/snonux"
+	"git.buetow.org/gos/internal/prompt"
 )
 
 type Platform string
@@ -66,6 +68,19 @@ func (p Platform) Post(ctx context.Context, args config.Args, sizeLimit int, en 
 		err = fmt.Errorf("Platform '%s' (not yet) implemented", p)
 	}
 
+	if errors.Is(err, prompt.ErrAborted) {
+		remove, askErr := prompt.YesNo(fmt.Sprintf("Delete this post from the %s queue?", p))
+		if askErr != nil {
+			return askErr
+		}
+		if !remove {
+			return err
+		}
+		if err := en.Remove(); err != nil {
+			return err
+		}
+		return fmt.Errorf("%w %s", prompt.ErrDeleted, en.Path)
+	}
 	if err != nil {
 		return err
 	}

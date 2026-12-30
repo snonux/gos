@@ -315,7 +315,7 @@ When you place a message file in the `gosDir`, Gos processes it by moving the me
 ~/.gosdir/db/platforms/linkedin/foo.share:-mastodon.txt.20241022-102343.queued
 ```
 
-3. Posting the Message: Once a message is placed in the queue, Gos posts it to the specified social media platforms. 
+3. Gos shows a preview before posting. If you decline at the preview or after checking links, Gos asks whether to delete the post from that platform's queue. Choose `y` to delete it or `n` to keep it queued for later. Other platforms' copies are unaffected.
 
 4. Renaming to `.posted`: After a message is successfully posted to a platform, the corresponding `.queued` file is renamed to have a `.posted` extension, and the filename timestamp is also updated. This signals that the post has been processed and published.
 

@@ -58,12 +58,12 @@ func answerPrompts(t *testing.T, answers string) {
 	})
 }
 
-// postQueued calls Post for a new queued entry of 10 bytes.
-func postQueued(t *testing.T, p Platform, args config.Args, sizeLimit int, answers string) (outcome, error) {
+// postQueued calls Post for a new queued entry.
+func postQueued(t *testing.T, p Platform, args config.Args, sizeLimit int, content, answers string) (outcome, error) {
 	t.Helper()
 	args.GosDir = t.TempDir()
 	path := filepath.Join(args.GosDir, queuedName)
-	if err := os.WriteFile(path, []byte("Hello #gos"), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	en, err := entry.New(path)
@@ -110,7 +110,7 @@ func TestPostDryRun(t *testing.T) {
 	for _, platform := range []Platform{"bluesky", "linkedin", "mastodon", "noop", "snonux"} {
 		for name, sizeLimit := range map[string]int{"fits": 10, "too long": 9} {
 			t.Run(platform.String()+"/"+name, func(t *testing.T) {
-				got, err := postQueued(t, platform, args, sizeLimit, "y\n")
+				got, err := postQueued(t, platform, args, sizeLimit, "Hello #gos", "y\n")
 				if err != nil {
 					t.Errorf("dry run failed: %v", err)
 				}
@@ -132,12 +132,12 @@ func TestPostNoop(t *testing.T) {
 		wantExt   string
 	}{
 		"confirmed": {"y\n", 10, nil, ".posted"},
-		"declined":  {"n\n", 10, prompt.ErrAborted, ".queued"},
+		"declined":  {"n\nn\n", 10, prompt.ErrAborted, ".queued"},
 		"too long":  {"\n", 9, entry.ErrSizeLimitExceeded, ".queued"},
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
-			got, err := postQueued(t, "noop", config.Args{}, tt.sizeLimit, tt.answers)
+			got, err := postQueued(t, "noop", config.Args{}, tt.sizeLimit, "Hello #gos", tt.answers)
 			if !errors.Is(err, tt.wantErr) {
 				t.Errorf("got error %v, want %v", err, tt.wantErr)
 			}
@@ -146,6 +146,34 @@ func TestPostNoop(t *testing.T) {
 			}
 			if claimed := len(got.successes) > 0; got.unread != "" || claimed != (tt.wantErr == nil) {
 				t.Errorf("unexpected prompts or success messages: %+q", got)
+			}
+		})
+	}
+}
+
+func TestDeclinePost(t *testing.T) {
+	for _, tt := range []struct {
+		name    string
+		answers string
+		wantErr error
+	}{
+		{"delete at preview", "n\ny\n", prompt.ErrDeleted},
+		{"keep after link check", "y\nn\nn\nn\n", prompt.ErrAborted},
+		{"delete after link check", "y\nn\nn\nyes\n", prompt.ErrDeleted},
+		{"no deletion answer", "n\n", io.EOF},
+		{"direct delete", "d\n", prompt.ErrDeleted},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := postQueued(t, "mastodon", config.Args{}, 500, "See https://example.com", tt.answers)
+			if !errors.Is(err, tt.wantErr) {
+				t.Errorf("got error %v, want %v", err, tt.wantErr)
+			}
+			var want outcome
+			if tt.wantErr != prompt.ErrDeleted {
+				want.files = []string{queuedName}
+			}
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("got %+q, want %+q", got, want)
 			}
 		})
 	}

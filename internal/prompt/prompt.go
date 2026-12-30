@@ -1,13 +1,29 @@
 package prompt
 
 import (
-	"bufio"
 	"fmt"
 	"os"
+	"strings"
 
 	"git.buetow.org/gos/internal/colour"
 	"git.buetow.org/gos/internal/table"
 )
+
+// readLine consumes just one answer, leaving later input for the next prompt
+// or the editor, both of which also read from stdin.
+func readLine() (string, error) {
+	var line strings.Builder
+	var b [1]byte
+	for {
+		if _, err := os.Stdin.Read(b[:]); err != nil {
+			return "", err
+		}
+		if b[0] == '\n' {
+			return line.String(), nil
+		}
+		line.WriteByte(b[0])
+	}
+}
 
 func Acknowledge(messages ...string) error {
 	if len(messages) > 1 {
@@ -22,9 +38,6 @@ func Acknowledge(messages ...string) error {
 	}
 	fmt.Printf("  ")
 	colour.Ackf("(press enter to acknowlege)")
-	reader := bufio.NewReader(os.Stdin)
-	if _, err := reader.ReadString('\n'); err != nil {
-		return err
-	}
-	return nil
+	_, err := readLine()
+	return err
 }
