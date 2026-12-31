@@ -27,13 +27,13 @@ func Run(ctx context.Context, args config.Args) error {
 	})
 
 	title := fmt.Sprintf("Posts for %s", strings.Join(args.GeminiSummaryFor, " "))
-	gemtext, err := fmt.Print(generateGemtext(args, entries, title))
+	gemtext, err := generateGemtext(args, entries, title)
 	if err != nil {
 		return err
 	}
-	fmt.Println(gemtext)
 
-	return nil
+	_, err = fmt.Print(gemtext)
+	return err
 }
 
 func generateGemtext(args config.Args, entries []entry.Entry, title string) (string, error) {
